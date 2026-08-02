@@ -1,0 +1,27 @@
+{
+  "endpoint": "/api/resonant-q/calculate-direct",
+  "input": {"mode":"single_voltage","frequency":5000,"input_voltage":12,"duty_cycle":50,"pulses":20,"inductance_1":0.1,"inductance_2":0.1,"dcr_1":5,"dcr_2":5,"capacitance":1e-9,"resistance":1000,"coupling":0.95,"bifilar":true},
+  "output": {
+    "resonant_frequency":15915.494309189533,"operating_frequency":5000,"q_factor":15707.963267948966,
+    "voltage_multiplication_theoretical":15707.963267948966,"voltage_multiplication_actual":1.4580644531347873,
+    "expected_cell_voltage":17.496773437617446,"characteristic_impedance":10000,"damping_factor":0.00001,
+    "is_underdamped":true,"bandwidth_hz":1.0132118364233778,
+    "XL":3141.5926535897934,"XC":31830.988618379066,"X_net":-28689.395964789273,"resonance_ratio":0.09869604401089359,
+    "total_resistance":0.2,
+    "step_final_voltage":18.080319262892505,"step_theoretical_max":11.977204366156112,"step_mult":1.5066932719077089,
+    "peak_current":0.012,"retention_ratio":0.9048374180359595,"blocking_impedance":6126.105675316277,
+    "charging_impedance":3141.5926551813427,"effective_l2":0.195,"mutual_inductance":0.095,
+    "water_resistance":1000000
+  },
+  "derived_formulas": {
+    "resonant_frequency": "1/(2*PI*sqrt(L1*C))",
+    "characteristic_impedance_Z0": "sqrt(L1/C)",
+    "XL": "2*PI*f_op*L1",
+    "XC": "1/(2*PI*f_op*C)",
+    "q_factor": "XL/total_resistance",
+    "effective_l2_bifilar": "L2*(1+k)  [0.1*1.95=0.195]",
+    "mutual_inductance": "k*sqrt(L1*L2)  [0.95*0.1=0.095]",
+    "retention_ratio": "exp(-t_off/tau)  [~0.9048=exp(-0.1)]",
+    "notes": "total_resistance=0.2 origin still to isolate via probing (candidate: 2*damping*Z0 = 2*0.00001*10000=0.2). damping_factor=0.00001."
+  }
+}
