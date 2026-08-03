@@ -1,5 +1,14 @@
 # Stan's Legacy — VIC Matrix Calculator: Offline Preservation Archive
 
+## Live site (GitHub Pages)
+
+- **Full app:** https://securesupplies.github.io/stanslegacy-vic-matrix-preservation/offline-app-web/ — the original suite, computing fully offline in-browser.
+- **Clean calculators:** https://securesupplies.github.io/stanslegacy-vic-matrix-preservation/offline-calculators/
+- **Front door:** https://securesupplies.github.io/stanslegacy-vic-matrix-preservation/
+
+`offline-app-web/` is the deploy copy with asset paths pinned to the GitHub Pages sub-path; `offline-app/` keeps root-relative paths for Netlify / local serving.
+
+
 A complete offline preservation of the **Stan Meyer VIC Matrix Research Suite** (`matrix.stanslegacy.com`) — the world's first comprehensive Voltage Intensifier Circuit simulator and Water Fuel Cell calculator suite. Captured 2026 as a catastrophic-failure backup so the tools, formulas, and interface survive even if the live site goes down.
 
 ## What's in here
