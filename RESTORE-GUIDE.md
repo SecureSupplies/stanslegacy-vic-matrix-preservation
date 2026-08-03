@@ -5,14 +5,17 @@ This archive preserves the VIC Matrix suite at three levels of fidelity. Pick th
 ## Level 1 — Use the offline calculators right now
 Open `offline-calculators/index.html` in any browser. No server, no internet. The verified calculators compute live; every simulator shows its documented equations. Deploy the folder to Netlify/GitHub Pages for a hosted copy.
 
+## Level 1.5 — Run the *original* app offline (calculators included)
+Serve `offline-app/` with any static file server (`npx serve offline-app`, Netlify, GitHub Pages). The captured Inertia/Vue SPA boots from the local copy of all 91 chunks, and `vic-offline-shim.js` (auto-loaded on every page) intercepts the `/api/*/calculate` calls and returns results from the **verified** formulas — so all eight server-side calculators compute with **no backend**. The client-side simulators (EDL, VIC Transformer, 8XA, VIC5 PLL, VIC Simulator, Signal Generator) already run from their chunks. Net result: the real front end, computing everything, fully offline. (Client-side page-to-page Inertia navigation still expects a server; open pages by their direct URL, e.g. `/resonant-q.html`.)
+
 ## Level 2 — Restore the exact front end
 `frontend-raw-backup/` contains the real application's pages and compiled assets.
 - `pages/*.html` — the 24 server-rendered pages (each carries its Inertia `data-page` payload).
-- `build/assets/*` — 82 of 91 Vite chunks (Vue components, vendor bundles, CSS).
+- `build/assets/*` — all 91 Vite chunks (Vue components, vendor bundles, CSS) — complete.
 
 Because the app is a Vite/Inertia SPA, these files expect to be served at a web root with the `/build/assets/` path intact and (for navigation and the server-side calculators) a Laravel backend answering the Inertia + `/api/*` routes. The **client-side simulators** (EDL, VIC Transformer, 8XA, VIC5 PLL, VIC Simulator, Signal Generator) contain their full math in these chunks and will compute without the backend once the SPA boots.
 
-Missing 9 helper chunks (standard Laravel Breeze `*.vue_vue_type_*` auth/profile + 2 chart helpers) can be re-fetched from any running instance at `/build/assets/<name>` or rebuilt from the Breeze starter kit.
+All 91 chunks are present (the 9 Breeze `*.vue_vue_type_*` auth/profile + chart helpers were recovered from the live Vite manifest), so the compiled front end is complete.
 
 ## Level 3 — Redeploy the whole application (server + client)
 The calculators that POST to `/api/*/calculate*` need the original Laravel backend (the math is server-side PHP, not in this archive). To fully restore:
@@ -25,10 +28,9 @@ The calculators that POST to `/api/*/calculate*` need the original Laravel backe
 
 | Calculator | Compute | Preservation |
 |---|---|---|
-| Resonant Q, Step Charging, Dielectric Breakdown, Multi-Cell Array | server | Reimplemented + **verified** vs live API (`api-vectors/server-calculators-verified.json`) |
+| Resonant Q, Step Charging, Dielectric Breakdown, Multi-Cell Array, Resonant Action, Steam Resonator, Dual Switchover | server | Reimplemented + **verified** vs live API (`api-vectors/server-calculators-verified.json`) |
 | Impedance Matching, LC, Inductor, Capacitor, Choke, Wire Gauge | mixed | Reimplemented exactly (standard EE + formulas/tables copied from chunks) |
 | EDL, VIC Transformer, 8XA, VIC5 PLL, VIC Simulator, Signal Generator | client | Full engine preserved verbatim in `frontend-raw-backup` chunks |
-| Steam Resonator, Dual Switchover, Resonant Action | server | Documented from Theory tabs; needs Laravel backend for bit-exact |
 
 ## Capture provenance
 Captured 2026 from an authenticated session via browser automation (the container had no direct network route to the domain). Pages and assets pulled same-origin; server calculators probed through the live API with a CSRF token. Nothing was modified on the live site.

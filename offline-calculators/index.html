@@ -60,10 +60,10 @@ a.link{color:var(--acc)}
 <script>
 // ---------- UI ----------
 const NAV = [
-  ['Simulators (verified vs live server)', ['resonant-q','step-charging','dielectric-breakdown','multi-cell']],
+  ['Simulators (verified vs live server)', ['resonant-q','step-charging','dielectric-breakdown','multi-cell','resonant-action','steam-resonator','dual-switchover']],
   ['Simulators / core (exact)', ['impedance-matching','lc-resonance']],
   ['Component tools (exact)', ['inductor','capacitor','choke','wire-gauge']],
-  ['Simulators (model documented)', ['edl','vic-transformer','vic-8xa','steam-resonator','dual-switchover','resonant-action','vic5-pll','vic-simulator','signal-generator']]
+  ['Simulators (model documented)', ['edl','vic-transformer','vic-8xa','vic5-pll','vic-simulator','signal-generator']]
 ];
 function fmt(x,d=4){ if(x===null||x===undefined||!isFinite(x))return '—';
   const a=Math.abs(x); if(a!==0&&(a<1e-3||a>=1e6))return x.toExponential(3);

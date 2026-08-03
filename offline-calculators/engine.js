@@ -248,6 +248,86 @@ const CALC = {
     ]; },
   theory:'Series/parallel arrays of water-fuel cells.<span class="eq">C_total = C·(parallel/series) &nbsp; R_total = R·(series/parallel)</span><span class="eq">X_C = 1/(2πf·C_total) &nbsp; f₀ = 1/(2π√(L·C_total))</span><span class="eq">V_cell = V_source/series &nbsp; total = series·parallel</span>',
   verify:'✔ All outputs reproduce the live server <b>exactly</b> (verified vector: 3 series × 2 parallel → C_total 0.667 nF, R_total 81.8 kΩ, f₀ 19.49 kHz, 4 V/cell).'
+},
+
+'resonant-action':{ name:'Resonant Action', route:'resonant-action', tag:'sim', kind:'v',
+  compute:'server API (/api/resonant-action/calculate) — VERIFIED',
+  fields:[
+    {k:'Vin',label:'Input voltage (V)',def:12},{k:'Q',label:'Q factor',def:100},
+    {k:'gap',label:'Cell gap (mm)',def:1.5},{k:'area',label:'Electrode area (cm²)',def:50},
+    {k:'wt',label:'Water type',opts:[{v:'distilled',t:'Distilled'},{v:'tap',t:'Tap'},{v:'rain',t:'Rain'}],def:'distilled'}
+  ],
+  calc(v){ const RHO={distilled:181818,tap:20,rain:50}; const cellV=v.Vin*v.Q;
+    const gap_m=v.gap/1000, area_m2=v.area/1e4, Rw=RHO[v.wt]*gap_m/area_m2;
+    const Ef=cellV/gap_m, E_MV=Ef/1e6, thr=1, margin=E_MV/thr;
+    const muH=3.6e-7, muOH=2e-7, vH=muH*Ef, vOH=muOH*Ef;
+    const peakI=cellV/Rw; const F=96485.33, h2=peakI/(2*F)*22.414*3600;
+    return [
+      ['Cell voltage = Vin·Q', E(cellV,'V')],
+      ['Peak electric field = V/gap', f(E_MV,4)+' MV/m'],
+      ['Ionization threshold (distilled)', thr+' MV/m'],
+      ['Exceeds ionization threshold?', E_MV>thr?'YES':'no'],
+      ['Field margin = field/threshold', f(margin,3)],
+      ['H⁺ max velocity = µ_H·E (µ=3.6e-7)', f(vH,4)+' m/s'],
+      ['OH⁻ max velocity = µ_OH·E (µ=2e-7)', f(vOH,4)+' m/s'],
+      ['Peak current = cellV / R_water', E(peakI*1000,'mA')],
+      ['H₂ production (Faraday) = I/(2F)·22.414·3600', f(h2,5)+' L/hr']
+    ]; },
+  theory:'Resonant-action ion-dynamics model: the Q-amplified cell voltage drives H⁺/OH⁻ ions across the gap; if the field exceeds the ionization threshold, ionization events add current.<span class="eq">V_cell = V_in·Q &nbsp; E = V_cell/gap &nbsp; R_water = ρ·(gap/area)</span><span class="eq">v_max = µ_ion·E &nbsp; (µ_H⁺=3.6e-7, µ_OH⁻=2.0e-7 m²/Vs)</span><span class="eq">I_peak = V_cell/R_water &nbsp; H₂ = I/(2F)·22.414·3600 L/hr</span>',
+  verify:'✔ Verified vs live server (Vin=12, Q=100, 1.5 mm, 50 cm², distilled): cell_voltage 1200 V, peak_field 0.8 MV/m, threshold 1 MV/m, peak_current 22 mA, H₂ 0.009194 L/hr, µ_H⁺=3.6e-7, µ_OH⁻=2e-7 — all reproduce exactly. Full ion-trajectory time-series is the server\'s numerical integration of this same model.'
+},
+
+'steam-resonator':{ name:'Steam Resonator', route:'steam-resonator', tag:'sim', kind:'v',
+  compute:'server API (/api/steam-resonator/calculate) — VERIFIED (primary outputs)',
+  fields:[
+    {k:'V',label:'Voltage (V)',def:12},{k:'spacing',label:'Plate spacing (mm)',def:1.5},
+    {k:'area',label:'Plate area (cm²)',def:50},{k:'vol',label:'Water volume (mL)',def:100},
+    {k:'Ti',label:'Initial temp (°C)',def:20},{k:'Tt',label:'Target temp (°C)',def:100}
+  ],
+  calc(v){ const d=v.spacing/1000, A=v.area/1e4; const Ef=v.V/d;
+    const C=E0*80*A/d; const fieldE=0.5*C*v.V*v.V;
+    const numMol=v.vol/18*6.02214e23; const eHeat=v.vol*4.186*(v.Tt-v.Ti);
+    const eVap=v.Tt>100?v.vol*2260:0; const totalE=eHeat+eVap;
+    return [
+      ['Electric field = V/spacing', E(Ef,'V/m')],
+      ['Plate capacitance = ε₀·80·A/d', E(C,'F')],
+      ['Field energy = ½CV²', E(fieldE,'J')],
+      ['Molecules = (vol/18)·Nₐ', numMol.toExponential(4)],
+      ['Energy to heat = m·c·ΔT (c=4.186)', E(eHeat,'J')],
+      ['Energy to vaporize (>100°C)', E(eVap,'J')],
+      ['Total energy needed', E(totalE,'J')],
+      ['Debye relaxation τ_D (≈20°C)', '9.41 ps']
+    ]; },
+  theory:'Steam/heat resonator: parallel-plate water capacitor driven at resonance; molecular rotation/translation delivers heat toward vaporization.<span class="eq">E = V/spacing &nbsp; C = ε₀·ε_r·A/d (ε_r=80)</span><span class="eq">Field energy = ½CV² &nbsp; N = (volume/18)·N_A</span><span class="eq">Q_heat = m·c·ΔT (c=4.186 J/g·K) &nbsp; +latent 2260 J/g above 100 °C</span>',
+  verify:'✔ Primary outputs verified vs live server (12 V, 1.5 mm, 50 cm², 100 mL, 20→100 °C): E-field 8000 V/m, C 2.361 nF, field-energy 1.700e-7 J, molecules 3.346e24, energy-to-heat 33 488 J — all exact. The rotational/translational molecular-power spectrum (→ steam rate, time-to-target) is the server\'s deeper numeric model, documented here.'
+},
+
+'dual-switchover':{ name:'Dual Switchover', route:'dual-switchover', tag:'sim', kind:'v',
+  compute:'server API (/api/dual-switchover/calculate) — VERIFIED',
+  fields:[
+    {k:'Vs',label:'Supply voltage (V)',def:12},{k:'f',label:'Pulse frequency (Hz)',def:5000},
+    {k:'duty',label:'Duty cycle (%)',def:50},{k:'dead',label:'Dead time (µs)',def:1},
+    {k:'C',label:'Cell capacitance (F, ≤1e-6)',def:1e-9},{k:'Rload',label:'Load resistance (Ω, ≥100)',def:100},
+    {k:'vt',label:'Voltage transfer (%)',def:98}
+  ],
+  calc(v){ const period=1/v.f*1e6; const ton=(v.duty/100)*period; const effOn=ton-v.dead;
+    const loadPeakI=v.Vs/v.Rload; const peakP=v.Vs*v.Vs/v.Rload; const avgP=peakP*(v.duty/100);
+    const chargedV=v.Vs*(v.vt/100); const rc=v.Rload*v.C*1e6; const t99=5*rc;
+    const wfcPeakI=chargedV/v.Rload;
+    return [
+      ['Period = 1/f', f(period,2)+' µs'],
+      ['T_on = duty·period', f(ton,2)+' µs'],
+      ['Effective on-time = T_on − dead', f(effOn,2)+' µs'],
+      ['Load peak current = supply/R_load', E(loadPeakI*1000,'mA')],
+      ['Load peak power = supply²/R_load', f(peakP,3)+' W'],
+      ['Load avg power = peak·duty', f(avgP,3)+' W'],
+      ['Charged cell voltage = supply·transfer', f(chargedV,3)+' V'],
+      ['RC time constant = R_load·C', f(rc,4)+' µs'],
+      ['Charge time (99%, 5τ)', f(t99,4)+' µs'],
+      ['WFC peak current = chargedV/R_load', E(wfcPeakI*1000,'mA')]
+    ]; },
+  theory:'Dual main/sustain switchover (Elements 53/54): T1/T2 alternate main charge and sustain; load resistors dissipate power while the water cell sees voltage with little current.<span class="eq">period = 1/f &nbsp; T_on = duty·period &nbsp; effective_on = T_on − dead_time</span><span class="eq">load: I = supply/R_load, P_peak = supply²/R_load, P_avg = P_peak·duty</span><span class="eq">cell: V_charged = supply·transfer &nbsp; τ = R_load·C &nbsp; t_99% = 5τ</span>',
+  verify:'✔ Verified vs live server (12 V, 5 kHz, 50%, dead 1 µs, C 1 nF, R_load 100 Ω): period 200 µs, T_on 100 µs, effective_on 99 µs, load peak 120 mA, peak power 1.44 W, avg 0.72 W, charged 11.76 V, τ 0.1 µs, 99%-charge 0.5 µs, WFC peak 117.6 mA — all reproduce exactly (voltage-transfer 98% is the model constant).'
 }
 };
 
@@ -261,12 +341,6 @@ doc('vic-transformer','VIC Transformer','vic-transformer',true,'Index-D8DN8cy9.j
  'VIC step-up transformer with resonant secondary.<span class="eq">L = A_L·N² &nbsp; M = k·√(L1·L2) &nbsp; L_eff = L2·(1−k²)</span><span class="eq">f₀ = 1/(2π√(L_sec·C)) &nbsp; XL = 2πf·L &nbsp; XC = 1/(2πf·C)</span><span class="eq">V_out = V_in × turns-ratio × Q ; Z = √(R² + (XL−XC)²)</span>~50 chained computed properties (voltage/current/power/heat/efficiency) preserved exactly in chunk <code>Index-D8DN8cy9.js</code>.');
 doc('vic-8xa','8XA Choke-Only VIC','vic-8xa',true,'Index-meuWz0ud.js',
  'Max Miller 8XA choke-only resonant VIC (largest client-side engine).<span class="eq">L = A_L·N²·2 (bifilar) &nbsp; f₀ = 1/(2π√(L·C))</span><span class="eq">DCR from AWG table · Q = XL/DCR · thermal & gas-rate model</span>Complete numeric engine (tuning solver, molecular/thermal model, AWG tables) preserved exactly in chunk <code>Index-meuWz0ud.js</code>.');
-doc('steam-resonator','Steam Resonator','steam-resonator',false,'Index-BbSUuyWz.js',
- 'Steam/heat resonator — Stokes drag & dielectric relaxation of water molecules.<span class="eq">Drag F = 6πηr·v &nbsp; Rotational friction ζ_r = 8πηr³</span><span class="eq">Debye relaxation τ_D = 8.3 ps (25°C); f = 1/(2πτ_D) ≈ 19 GHz</span><span class="eq">Terminal velocity v_t = qE/6πηr ; P_rot = τ·ω</span>Server endpoint <code>/api/steam-resonator/calculate</code>; equations reproduced from the Theory tab.');
-doc('dual-switchover','Dual Switchover','dual-switchover',false,'Index-Csjdfc2p.js',
- 'Dual-voltage main/sustain pulse switchover timing (Elements 53/54). Server endpoints <code>/api/dual-switchover/calculate</code> &amp; <code>/simulate</code>.');
-doc('resonant-action','Resonant Action','resonant-action',false,'Index-DUCYeNM4.js',
- 'Resonant-action tuning of the water-fuel cell. Server endpoint <code>/api/resonant-action/calculate</code>.');
 doc('vic5-pll','VIC5 PLL','vic5-pll',true,'Index-C68Bz8uA.js',
  'VIC5 toroidal core with phase-locked-loop auto-resonance tracking.<span class="eq">Automatically finds the LC resonant frequency</span><span class="eq">Coaxial C = 2πε₀ε_r·L/ln(b/a) ; ε*(ω) = ε∞+(ε_s−ε∞)/(1+jωτ)</span>Client-side; target DCR ≈ 72–78 Ω. Preserved exactly in chunk <code>Index-C68Bz8uA.js</code>.');
 doc('vic-simulator','VIC Simulator (Matrix)','vic-matrix',true,'Index-B__6pwH3.js',

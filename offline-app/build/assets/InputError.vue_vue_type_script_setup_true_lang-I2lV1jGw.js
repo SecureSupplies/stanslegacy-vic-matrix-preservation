@@ -1,0 +1,1 @@
+import{d as s,m as t,y as a,o as r,k as o,f as n,t as p}from"./vue-vendor-JFp56ZnS.js";const m={class:"text-sm text-red-600 dark:text-red-400"},d=s({__name:"InputError",props:{message:{}},setup(c){return(e,i)=>t((r(),o("div",null,[n("p",m,p(e.message),1)],512)),[[a,e.message]])}});export{d as _};
