@@ -113,23 +113,86 @@
   };
 
   var EXTERNAL = /googletagmanager|google-analytics|gstatic|googleapis|fonts\.bunny|translate\.google|gtag|doubleclick/i;
-  var origFetch = window.fetch.bind(window);
-  window.fetch = function (input, init) {
-    var url = (typeof input === 'string') ? input : (input && input.url) || '';
-    // silence external offline-unreachable resources
-    if (EXTERNAL.test(url)) return Promise.resolve(new Response('', { status: 200 }));
-    // intercept server calculators
-    var m = url.match(/\/api\/([a-z0-9-]+)\/calculate/i);
-    if (m && CALC[m[1]] && (!init || (init.method || 'GET').toUpperCase() === 'POST')) {
-      var body = {};
-      try { body = init && init.body ? JSON.parse(init.body) : {}; } catch (e) { body = {}; }
-      var out;
-      try { out = CALC[m[1]](body); } catch (e) { out = { error: String(e) }; }
-      console.log('[VIC offline shim] /api/' + m[1] + '/calculate → local compute');
-      return Promise.resolve(new Response(JSON.stringify(out),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }));
-    }
-    return origFetch(input, init);
-  };
-  console.log('[VIC offline shim] active — server calculators compute offline (verified formulas).');
+
+  // Matches /api/<name>/calculate  AND  /api/<name>/calculate-direct  AND  .../simulate
+  function matchCalc(url) {
+    var m = (url || '').match(/\/api\/([a-z0-9-]+)\/(?:calculate|simulate)/i);
+    return (m && CALC[m[1]]) ? m[1] : null;
+  }
+  function compute(name, bodyStr) {
+    var body = {};
+    try { body = bodyStr ? JSON.parse(bodyStr) : {}; } catch (e) { body = {}; }
+    try { return CALC[name](body); } catch (e) { return { error: String(e) }; }
+  }
+
+  // ---- patch fetch ----
+  var origFetch = window.fetch ? window.fetch.bind(window) : null;
+  if (origFetch) {
+    window.fetch = function (input, init) {
+      var url = (typeof input === 'string') ? input : (input && input.url) || '';
+      if (EXTERNAL.test(url)) return Promise.resolve(new Response('', { status: 200 }));
+      var name = matchCalc(url);
+      if (name && (!init || (init.method || 'GET').toUpperCase() === 'POST')) {
+        var out = compute(name, init && init.body);
+        console.log('[VIC offline shim] fetch /api/' + name + ' → local compute');
+        return Promise.resolve(new Response(JSON.stringify(out),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }));
+      }
+      return origFetch(input, init);
+    };
+  }
+
+  // ---- patch XMLHttpRequest (this is what axios / Inertia actually use) ----
+  var X = window.XMLHttpRequest;
+  if (X && X.prototype) {
+    var origOpen = X.prototype.open, origSend = X.prototype.send,
+        origSetH = X.prototype.setRequestHeader, origGetAll = X.prototype.getAllResponseHeaders,
+        origGetH = X.prototype.getResponseHeader;
+    X.prototype.open = function (method, url) {
+      this.__vic_url = url; this.__vic_method = method || 'GET';
+      this.__vic_hit = matchCalc(url);
+      return origOpen.apply(this, arguments);
+    };
+    X.prototype.setRequestHeader = function () {
+      if (this.__vic_hit) return; // swallow headers for intercepted calls (no real request)
+      return origSetH.apply(this, arguments);
+    };
+    X.prototype.getAllResponseHeaders = function () {
+      if (this.__vic_hit) return 'content-type: application/json\r\n';
+      return origGetAll.apply(this, arguments);
+    };
+    X.prototype.getResponseHeader = function (h) {
+      if (this.__vic_hit) return /content-type/i.test(h) ? 'application/json' : null;
+      return origGetH.apply(this, arguments);
+    };
+    X.prototype.send = function (body) {
+      var xhr = this;
+      if (xhr.__vic_hit && /post/i.test(xhr.__vic_method)) {
+        var out = compute(xhr.__vic_hit, typeof body === 'string' ? body : '');
+        var text = JSON.stringify(out);
+        var wantJson = (xhr.responseType === 'json');
+        console.log('[VIC offline shim] XHR /api/' + xhr.__vic_hit + ' → local compute');
+        setTimeout(function () {
+          try {
+            Object.defineProperty(xhr, 'readyState', { configurable: true, get: function () { return 4; } });
+            Object.defineProperty(xhr, 'status', { configurable: true, get: function () { return 200; } });
+            Object.defineProperty(xhr, 'statusText', { configurable: true, get: function () { return 'OK'; } });
+            Object.defineProperty(xhr, 'responseURL', { configurable: true, get: function () { return xhr.__vic_url; } });
+            Object.defineProperty(xhr, 'response', { configurable: true, get: function () { return wantJson ? out : text; } });
+            if (!wantJson) Object.defineProperty(xhr, 'responseText', { configurable: true, get: function () { return text; } });
+          } catch (e) {}
+          try { if (typeof xhr.onreadystatechange === 'function') xhr.onreadystatechange(new Event('readystatechange')); } catch (e) {}
+          try { xhr.dispatchEvent(new Event('readystatechange')); } catch (e) {}
+          try { xhr.dispatchEvent(new ProgressEvent('load')); } catch (e) { try { xhr.dispatchEvent(new Event('load')); } catch (e2) {} }
+          try { if (typeof xhr.onload === 'function') xhr.onload(new ProgressEvent('load')); } catch (e) {}
+          try { xhr.dispatchEvent(new ProgressEvent('loadend')); } catch (e) {}
+          try { if (typeof xhr.onloadend === 'function') xhr.onloadend(new ProgressEvent('loadend')); } catch (e) {}
+        }, 0);
+        return; // do NOT send the real request
+      }
+      return origSend.apply(this, arguments);
+    };
+  }
+
+  console.log('[VIC offline shim] active — server calculators compute offline (fetch + XHR, verified formulas).');
 })();
